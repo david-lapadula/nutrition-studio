@@ -4,7 +4,7 @@ import { Leaf } from "lucide-react";
 export default function Header() {
   return (
     <header className="relative z-20 border-b border-brand/8 bg-surface/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-lg items-center px-5">
+      <div className="mx-auto flex h-14 max-w-3xl items-center px-5">
         <Link
           href="/"
           className="group flex items-center gap-2.5 text-brand transition-opacity hover:opacity-80"
