@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f3f2ef;
+  --foreground: #2e322f;
+  --brand: #3a423c;
+  --accent: #6b8f71;
+  --accent-hover: #5c7d62;
+  --mist: #e4e7e2;
+  --surface: #fafaf8;
+  --muted: #7a817c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-mist: var(--mist);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-bricolage);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(2%, -3%);
+  }
+}
+
+@keyframes fade-soft {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-figtree), "Segoe UI", sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-bricolage), Georgia, serif;
+}
+
+.animate-rise {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-rise-delay-1 {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-rise-delay-2 {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-rise-delay-3 {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.animate-rise-delay-4 {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+
+.atmosphere-blob {
+  animation: float-soft 18s ease-in-out infinite;
+}
+
+.atmosphere-blob-delayed {
+  animation: float-soft 22s ease-in-out infinite reverse;
+}
+
+.atmosphere-glow {
+  animation: fade-soft 10s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-rise-delay-1,
+  .animate-rise-delay-2,
+  .animate-rise-delay-3,
+  .animate-rise-delay-4,
+  .atmosphere-blob,
+  .atmosphere-blob-delayed,
+  .atmosphere-glow {
+    animation: none;
+  }
+}
