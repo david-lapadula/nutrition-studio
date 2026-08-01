@@ -1,4 +1,5 @@
 import type { Food, FoodInput } from "@/types/food";
+import type { Day, Meal } from "@/types/meal";
 
 export const FOOD_CSV_HEADERS = [
   "name",
@@ -147,4 +148,68 @@ export function downloadCsv(filename: string, content: string) {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+const MEAL_CSV_HEADERS = [
+  "meal_name",
+  "food_name",
+  "brand",
+  "target_calories",
+  "carbs",
+  "fat",
+  "fiber",
+  "sugar",
+  "protein",
+] as const;
+
+const DAY_CSV_HEADERS = [
+  "day_name",
+  "meal_name",
+  "food_name",
+  "brand",
+  "target_calories",
+  "carbs",
+  "fat",
+  "fiber",
+  "sugar",
+  "protein",
+] as const;
+
+export function mealToCsv(meal: Pick<Meal, "name" | "items">): string {
+  const header = MEAL_CSV_HEADERS.join(",");
+  const rows = meal.items.map((item) =>
+    [
+      escapeCsvCell(meal.name),
+      escapeCsvCell(item.foodName),
+      escapeCsvCell(item.brand),
+      escapeCsvCell(item.targetCalories),
+      escapeCsvCell(item.carbs),
+      escapeCsvCell(item.fat),
+      escapeCsvCell(item.fiber),
+      escapeCsvCell(item.sugar),
+      escapeCsvCell(item.protein),
+    ].join(","),
+  );
+  return [header, ...rows].join("\n");
+}
+
+export function dayToCsv(day: Pick<Day, "name" | "meals">): string {
+  const header = DAY_CSV_HEADERS.join(",");
+  const rows = day.meals.flatMap((meal) =>
+    meal.items.map((item) =>
+      [
+        escapeCsvCell(day.name),
+        escapeCsvCell(meal.mealName),
+        escapeCsvCell(item.foodName),
+        escapeCsvCell(item.brand),
+        escapeCsvCell(item.targetCalories),
+        escapeCsvCell(item.carbs),
+        escapeCsvCell(item.fat),
+        escapeCsvCell(item.fiber),
+        escapeCsvCell(item.sugar),
+        escapeCsvCell(item.protein),
+      ].join(","),
+    ),
+  );
+  return [header, ...rows].join("\n");
 }

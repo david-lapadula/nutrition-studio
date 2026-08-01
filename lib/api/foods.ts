@@ -193,4 +193,13 @@ export async function fetchFoodsByIds(ids: string[]): Promise<Food[]> {
   return foods.filter((food) => idSet.has(food.id));
 }
 
+export async function fetchAllFoods(query?: string): Promise<Food[]> {
+  const result = await fetchFoods({
+    page: 1,
+    pageSize: 500,
+    query,
+  });
+  return result.items;
+}
+
 export const DEFAULT_PAGE_SIZE = PAGE_SIZE_DEFAULT;
