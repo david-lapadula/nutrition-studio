@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import type { Food } from "@/types/food";
 
 type FoodListProps = {
@@ -10,11 +10,13 @@ type FoodListProps = {
   pageSize: number;
   selectedIds: Set<string>;
   loading: boolean;
+  deletingId: string | null;
   onToggle: (id: string) => void;
   onTogglePage: (ids: string[], select: boolean) => void;
   onPageChange: (page: number) => void;
   onExportSelected: () => void;
   onExportAllPage: () => void;
+  onDelete: (food: Food) => void;
 };
 
 function formatNutrient(value: number) {
@@ -28,11 +30,13 @@ export default function FoodList({
   pageSize,
   selectedIds,
   loading,
+  deletingId,
   onToggle,
   onTogglePage,
   onPageChange,
   onExportSelected,
   onExportAllPage,
+  onDelete,
 }: FoodListProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const pageIds = foods.map((food) => food.id);
@@ -79,7 +83,7 @@ export default function FoodList({
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-brand/8">
-        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
           <thead className="bg-mist/50 text-muted">
             <tr>
               <th className="px-3 py-3 font-medium">
@@ -100,18 +104,21 @@ export default function FoodList({
               <th className="px-3 py-3 font-medium">Sugar</th>
               <th className="px-3 py-3 font-medium">Protein</th>
               <th className="px-3 py-3 font-medium">Cal</th>
+              <th className="px-3 py-3 font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-muted">
+                <td colSpan={10} className="px-3 py-8 text-center text-muted">
                   Loading foods…
                 </td>
               </tr>
             ) : foods.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-muted">
+                <td colSpan={10} className="px-3 py-8 text-center text-muted">
                   Add a food or import a CSV to get started.
                 </td>
               </tr>
@@ -149,6 +156,17 @@ export default function FoodList({
                   </td>
                   <td className="px-3 py-3 tabular-nums text-foreground/90">
                     {formatNutrient(food.calories)}
+                  </td>
+                  <td className="px-3 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onDelete(food)}
+                      disabled={deletingId === food.id}
+                      className="rounded-xl p-2 text-muted transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-45"
+                      aria-label={`Delete ${food.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
                   </td>
                 </tr>
               ))

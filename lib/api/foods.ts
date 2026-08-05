@@ -193,6 +193,15 @@ export async function fetchFoodsByIds(ids: string[]): Promise<Food[]> {
   return foods.filter((food) => idSet.has(food.id));
 }
 
+export async function deleteFood(id: string): Promise<void> {
+  await delay();
+  const exists = foods.some((food) => food.id === id);
+  if (!exists) {
+    throw new Error("Food not found");
+  }
+  foods = foods.filter((food) => food.id !== id);
+}
+
 export async function fetchAllFoods(query?: string): Promise<Food[]> {
   const result = await fetchFoods({
     page: 1,

@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MealType {
+  Breakfast
+  Lunch
+  Dinner
+  Snack
+}
+
+/// Nutrition is always stored per 100g. Countable foods (eggs) still have a
+/// per-100g profile; use Serving to express "1 egg" as a gram equivalent.
+model Food {
+  id            String     @id @default(cuid())
+  name          String
+  brand         String     @default("")
+  carbs         Float
+  fat           Float
+  fiber         Float
+  sugar         Float
+  protein       Float
+  calories_100g Float
+  servings      Serving[]
+  meal_foods    MealFood[]
+
+  @@map("food")
+}
+
+/// A named, countable portion of a food that is awkward to weigh freely.
+/// Example: name = "large egg", grams_per_unit = 50
+/// Weighable foods (sugar) may have zero servings — enter grams directly on MealFood.
+model Serving {
+  id             String     @id @default(cuid())
+  food_id        String
+  name           String
+  grams_per_unit Float
+  food           Food       @relation(fields: [food_id], references: [id], onDelete: Cascade)
+  meal_foods     MealFood[]
+
+  @@index([food_id])
+  @@map("serving")
+}
+
+model Meal {
+  id        String     @id @default(cuid())
+  meal_type MealType
+  notes     String     @default("")
+  foods     MealFood[]
+
+  @@map("meal")
+}
+
+/// One food line on a meal.
+/// - Weighed food: serving_id/serving_count null, set grams (e.g. 11g sugar)
+/// - Counted food: serving_id set, serving_count = 2 eggs, grams = 2 * grams_per_unit
+model MealFood {
+  id            String   @id @default(cuid())
+  meal_id       String
+  food_id       String
+  serving_id    String?
+  /// How many servings (e.g. 2 eggs). Null when the line is weighed in grams only.
+  serving_count Float?
+  /// Total grams used for this line (always stored so macros stay consistent).
+  grams         Float
+  calories      Float
+  protein       Float
+  carbs         Float
+  fat           Float
+  sugar         Float
+  fiber         Float
+  meal          Meal     @relation(fields: [meal_id], references: [id], onDelete: Cascade)
+  food          Food     @relation(fields: [food_id], references: [id], onDelete: Restrict)
+  serving       Serving? @relation(fields: [serving_id], references: [id], onDelete: SetNull)
+
+  @@index([meal_id])
+  @@index([food_id])
+  @@index([serving_id])
+  @@map("meal_food")
+}
