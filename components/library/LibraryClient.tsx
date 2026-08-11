@@ -6,6 +6,7 @@ import FoodForm from "@/components/library/FoodForm";
 import FoodList from "@/components/library/FoodList";
 import {
   DEFAULT_PAGE_SIZE,
+  deleteFood,
   fetchFoods,
   fetchFoodsByIds,
 } from "@/lib/api/foods";
@@ -19,6 +20,8 @@ export default function LibraryClient() {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [exportError, setExportError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadPage = useCallback(async (nextPage: number) => {
     setLoading(true);
@@ -86,6 +89,33 @@ export default function LibraryClient() {
     downloadCsv(`foods-page-${page}.csv`, foodsToCsv(foods));
   }
 
+  async function handleDelete(food: Food) {
+    const confirmed = window.confirm(
+      `Delete “${food.name}” from the library? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setDeleteError(null);
+    setDeletingId(food.id);
+    try {
+      await deleteFood(food.id);
+      setSelectedIds((current) => {
+        const next = new Set(current);
+        next.delete(food.id);
+        return next;
+      });
+
+      const nextTotal = total - 1;
+      const totalPages = Math.max(1, Math.ceil(nextTotal / DEFAULT_PAGE_SIZE));
+      const nextPage = Math.min(page, totalPages);
+      await loadPage(nextPage);
+    } catch {
+      setDeleteError(`Could not delete “${food.name}”.`);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6 pb-4 pt-8">
       <section>
@@ -107,15 +137,22 @@ export default function LibraryClient() {
           pageSize={DEFAULT_PAGE_SIZE}
           selectedIds={selectedIds}
           loading={loading}
+          deletingId={deletingId}
           onToggle={toggle}
           onTogglePage={togglePage}
           onPageChange={(next) => void loadPage(next)}
           onExportSelected={() => void exportSelected()}
           onExportAllPage={exportPage}
+          onDelete={(food) => void handleDelete(food)}
         />
         {exportError ? (
           <p className="text-sm text-red-700/80" role="alert">
             {exportError}
+          </p>
+        ) : null}
+        {deleteError ? (
+          <p className="text-sm text-red-700/80" role="alert">
+            {deleteError}
           </p>
         ) : null}
       </div>

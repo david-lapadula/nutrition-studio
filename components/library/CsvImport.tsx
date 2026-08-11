@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { parseFoodsCsv } from "@/lib/csv";
 import { importFoods } from "@/lib/api/foods";
-import type { FoodInput } from "@/types/food";
 
 type CsvImportProps = {
   onImported: () => void;
@@ -30,7 +29,7 @@ export default function CsvImport({ onImported }: CsvImportProps) {
         return;
       }
 
-      const result = await importFoods(foods as FoodInput[]);
+      const result = await importFoods(foods);
       const warning =
         errors.length > 0
           ? ` ${errors.length} row${errors.length === 1 ? "" : "s"} skipped.`
@@ -55,8 +54,9 @@ export default function CsvImport({ onImported }: CsvImportProps) {
             Import CSV
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Upload a CSV with columns: name, brand, carbs, fat, fiber, sugar,
-            protein, calories (per 100g).
+            Required: name, brand, carbs, fat, fiber, sugar, protein,
+            calories_100g. Optional: serving_name, grams_per_unit (both or
+            neither — leave empty for weighed-only foods).
           </p>
         </div>
       </div>
