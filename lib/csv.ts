@@ -1,7 +1,8 @@
-import type { Food, FoodInput } from "@/types/food";
+import type { Food, FoodImportInput, FoodServing } from "@/types/food";
 import type { Day, Meal } from "@/types/meal";
 
-export const FOOD_CSV_HEADERS = [
+/** Required food nutrient columns. */
+export const FOOD_CSV_REQUIRED_HEADERS = [
   "name",
   "brand",
   "carbs",
@@ -9,10 +10,21 @@ export const FOOD_CSV_HEADERS = [
   "fiber",
   "sugar",
   "protein",
-  "calories",
+  "calories_100g",
 ] as const;
 
-type CsvHeader = (typeof FOOD_CSV_HEADERS)[number];
+/** Optional serving columns — both empty ⇒ serving null; both set ⇒ create serving. */
+export const FOOD_CSV_SERVING_HEADERS = [
+  "serving_name",
+  "grams_per_unit",
+] as const;
+
+export const FOOD_CSV_HEADERS = [
+  ...FOOD_CSV_REQUIRED_HEADERS,
+  ...FOOD_CSV_SERVING_HEADERS,
+] as const;
+
+type RequiredCsvHeader = (typeof FOOD_CSV_REQUIRED_HEADERS)[number];
 
 function escapeCsvCell(value: string | number): string {
   const text = String(value);
@@ -65,16 +77,53 @@ function parseNumber(raw: string, field: string, row: number): number {
   return value;
 }
 
+function parseOptionalServing(
+  servingName: string,
+  gramsRaw: string,
+  row: number,
+): FoodServing | null {
+  const name = servingName.trim();
+  const gramsText = gramsRaw.trim();
+
+  if (!name && !gramsText) {
+    return null;
+  }
+
+  if (!name || !gramsText) {
+    throw new Error(
+      `Row ${row}: serving_name and grams_per_unit must both be set, or both left empty`,
+    );
+  }
+
+  const grams_per_unit = Number(gramsText);
+  if (!Number.isFinite(grams_per_unit) || grams_per_unit <= 0) {
+    throw new Error(`Row ${row}: invalid grams_per_unit "${gramsRaw}"`);
+  }
+
+  return { name, grams_per_unit };
+}
+
 export function foodsToCsv(foods: Food[]): string {
   const header = FOOD_CSV_HEADERS.join(",");
   const rows = foods.map((food) =>
-    FOOD_CSV_HEADERS.map((key) => escapeCsvCell(food[key])).join(","),
+    [
+      escapeCsvCell(food.name),
+      escapeCsvCell(food.brand),
+      escapeCsvCell(food.carbs),
+      escapeCsvCell(food.fat),
+      escapeCsvCell(food.fiber),
+      escapeCsvCell(food.sugar),
+      escapeCsvCell(food.protein),
+      escapeCsvCell(food.calories),
+      escapeCsvCell(food.serving?.name ?? ""),
+      escapeCsvCell(food.serving?.grams_per_unit ?? ""),
+    ].join(","),
   );
   return [header, ...rows].join("\n");
 }
 
 export function parseFoodsCsv(text: string): {
-  foods: FoodInput[];
+  foods: FoodImportInput[];
   errors: string[];
 } {
   const lines = text
@@ -88,19 +137,26 @@ export function parseFoodsCsv(text: string): {
   }
 
   const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
-  const missing = FOOD_CSV_HEADERS.filter((h) => !headers.includes(h));
-  if (missing.length > 0) {
+
+  const missingRequired = FOOD_CSV_REQUIRED_HEADERS.filter(
+    (h) => !headers.includes(h),
+  );
+
+  if (missingRequired.length > 0) {
     return {
       foods: [],
-      errors: [`Missing required columns: ${missing.join(", ")}`],
+      errors: [`Missing required columns: ${missingRequired.join(", ")}`],
     };
   }
 
   const indexByHeader = Object.fromEntries(
-    FOOD_CSV_HEADERS.map((h) => [h, headers.indexOf(h)]),
-  ) as Record<CsvHeader, number>;
+    FOOD_CSV_REQUIRED_HEADERS.map((h) => [h, headers.indexOf(h)]),
+  ) as Record<RequiredCsvHeader, number>;
 
-  const foods: FoodInput[] = [];
+  const servingNameIndex = headers.indexOf("serving_name");
+  const gramsPerUnitIndex = headers.indexOf("grams_per_unit");
+
+  const foods: FoodImportInput[] = [];
   const errors: string[] = [];
 
   for (let i = 1; i < lines.length; i++) {
@@ -114,6 +170,12 @@ export function parseFoodsCsv(text: string): {
         throw new Error(`Row ${rowNumber}: missing name`);
       }
 
+      const serving = parseOptionalServing(
+        servingNameIndex >= 0 ? (cells[servingNameIndex] ?? "") : "",
+        gramsPerUnitIndex >= 0 ? (cells[gramsPerUnitIndex] ?? "") : "",
+        rowNumber,
+      );
+
       foods.push({
         name,
         brand,
@@ -126,11 +188,12 @@ export function parseFoodsCsv(text: string): {
           "protein",
           rowNumber,
         ),
-        calories: parseNumber(
-          cells[indexByHeader.calories] ?? "",
-          "calories",
+        calories_100g: parseNumber(
+          cells[indexByHeader.calories_100g] ?? "",
+          "calories_100g",
           rowNumber,
         ),
+        serving,
       });
     } catch (error) {
       errors.push(error instanceof Error ? error.message : `Row ${rowNumber}: invalid`);

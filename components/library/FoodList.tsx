@@ -83,7 +83,7 @@ export default function FoodList({
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-brand/8">
-        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[780px] border-collapse text-left text-sm">
           <thead className="bg-mist/50 text-muted">
             <tr>
               <th className="px-3 py-3 font-medium">
@@ -98,6 +98,7 @@ export default function FoodList({
               </th>
               <th className="px-3 py-3 font-medium">Name</th>
               <th className="px-3 py-3 font-medium">Brand</th>
+              <th className="px-3 py-3 font-medium">Serving</th>
               <th className="px-3 py-3 font-medium">Carbs</th>
               <th className="px-3 py-3 font-medium">Fat</th>
               <th className="px-3 py-3 font-medium">Fiber</th>
@@ -112,13 +113,13 @@ export default function FoodList({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-muted">
+                <td colSpan={11} className="px-3 py-8 text-center text-muted">
                   Loading foods…
                 </td>
               </tr>
             ) : foods.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-muted">
+                <td colSpan={11} className="px-3 py-8 text-center text-muted">
                   Add a food or import a CSV to get started.
                 </td>
               </tr>
@@ -139,6 +140,11 @@ export default function FoodList({
                   </td>
                   <td className="px-3 py-3 font-medium text-brand">{food.name}</td>
                   <td className="px-3 py-3 text-muted">{food.brand || "—"}</td>
+                  <td className="px-3 py-3 text-muted">
+                    {food.serving
+                      ? `${food.serving.name} (${formatNutrient(food.serving.grams_per_unit)}g)`
+                      : "—"}
+                  </td>
                   <td className="px-3 py-3 tabular-nums text-foreground/90">
                     {formatNutrient(food.carbs)}
                   </td>
