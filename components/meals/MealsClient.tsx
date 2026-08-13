@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import MealBuilder from "@/components/meals/MealBuilder";
 import SavedMeals from "@/components/meals/SavedMeals";
-import DayBuilder from "@/components/meals/DayBuilder";
-import { fetchDays, fetchMeals } from "@/lib/api/meals";
-import type { Day, DayMeal, Meal, MealFormItem } from "@/types/meal";
+import { deleteMeal, fetchMeals } from "@/lib/api/meals";
+import type { Meal, MealFormItem } from "@/types/meal";
 
 const emptyMeal = {
   id: null as string | null,
@@ -13,40 +12,26 @@ const emptyMeal = {
   items: [] as MealFormItem[],
 };
 
-const emptyDay = {
-  id: null as string | null,
-  name: "",
-  meals: [] as DayMeal[],
-};
-
 export default function MealsClient() {
   const [mealDraft, setMealDraft] = useState(emptyMeal);
-  const [dayDraft, setDayDraft] = useState(emptyDay);
   const [meals, setMeals] = useState<Meal[]>([]);
-  const [days, setDays] = useState<Day[]>([]);
   const [loadingMeals, setLoadingMeals] = useState(true);
-  const [loadingDays, setLoadingDays] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
       setLoadingMeals(true);
-      setLoadingDays(true);
+      setDeleteError(null);
       try {
-        const [nextMeals, nextDays] = await Promise.all([
-          fetchMeals(),
-          fetchDays(),
-        ]);
-        if (!cancelled) {
-          setMeals(nextMeals);
-          setDays(nextDays);
-        }
+        const nextMeals = await fetchMeals();
+        if (!cancelled) setMeals(nextMeals);
+      } catch {
+        if (!cancelled) setDeleteError("Could not load saved meals.");
       } finally {
-        if (!cancelled) {
-          setLoadingMeals(false);
-          setLoadingDays(false);
-        }
+        if (!cancelled) setLoadingMeals(false);
       }
     }
 
@@ -67,26 +52,25 @@ export default function MealsClient() {
     });
   }
 
-  function addMealToDay(meal: Meal) {
-    setDayDraft((current) => ({
-      ...current,
-      meals: [
-        ...current.meals,
-        {
-          mealId: meal.id,
-          mealName: meal.name,
-          items: structuredClone(meal.items),
-        },
-      ],
-    }));
-  }
+  async function handleDelete(meal: Meal) {
+    const confirmed = window.confirm(
+      `Delete “${meal.name}”? This cannot be undone.`,
+    );
+    if (!confirmed) return;
 
-  function loadDayIntoForm(day: Day) {
-    setDayDraft({
-      id: day.id,
-      name: day.name,
-      meals: structuredClone(day.meals),
-    });
+    setDeleteError(null);
+    setDeletingId(meal.id);
+    try {
+      await deleteMeal(meal.id);
+      setMeals((current) => current.filter((item) => item.id !== meal.id));
+      if (mealDraft.id === meal.id) {
+        setMealDraft(emptyMeal);
+      }
+    } catch {
+      setDeleteError(`Could not delete “${meal.name}”.`);
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -96,8 +80,7 @@ export default function MealsClient() {
           Meals
         </h1>
         <p className="animate-rise-delay-1 mt-2 max-w-xl text-base leading-relaxed text-muted">
-          Build meals from the library, save them, combine into a full day, and
-          export as CSV.
+          Build meals from the library, save them, and export or copy as CSV.
         </p>
       </section>
 
@@ -125,29 +108,16 @@ export default function MealsClient() {
         <SavedMeals
           meals={meals}
           loading={loadingMeals}
+          deletingId={deletingId}
           onLoad={loadMealIntoForm}
-          onAddToDay={addMealToDay}
+          onDelete={(meal) => void handleDelete(meal)}
         />
 
-        <DayBuilder
-          day={dayDraft}
-          savedDays={days}
-          loadingDays={loadingDays}
-          onChange={setDayDraft}
-          onClear={() => setDayDraft(emptyDay)}
-          onLoadDay={loadDayIntoForm}
-          onSaved={(saved) => {
-            setDays((current) => {
-              const without = current.filter((day) => day.id !== saved.id);
-              return [saved, ...without];
-            });
-            setDayDraft({
-              id: saved.id,
-              name: saved.name,
-              meals: structuredClone(saved.meals),
-            });
-          }}
-        />
+        {deleteError ? (
+          <p className="text-sm text-red-700/80" role="alert">
+            {deleteError}
+          </p>
+        ) : null}
       </div>
     </div>
   );

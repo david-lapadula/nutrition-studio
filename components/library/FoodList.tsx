@@ -98,13 +98,14 @@ export default function FoodList({
               </th>
               <th className="px-3 py-3 font-medium">Name</th>
               <th className="px-3 py-3 font-medium">Brand</th>
-              <th className="px-3 py-3 font-medium">Serving</th>
+              <th className="px-3 py-3 font-medium">Weight</th>
+              <th className="px-3 py-3 font-medium">Cal</th>
               <th className="px-3 py-3 font-medium">Carbs</th>
               <th className="px-3 py-3 font-medium">Fat</th>
               <th className="px-3 py-3 font-medium">Fiber</th>
               <th className="px-3 py-3 font-medium">Sugar</th>
               <th className="px-3 py-3 font-medium">Protein</th>
-              <th className="px-3 py-3 font-medium">Cal</th>
+              <th className="px-3 py-3 font-medium">Serving</th>
               <th className="px-3 py-3 font-medium">
                 <span className="sr-only">Actions</span>
               </th>
@@ -113,13 +114,13 @@ export default function FoodList({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={11} className="px-3 py-8 text-center text-muted">
+                <td colSpan={12} className="px-3 py-8 text-center text-muted">
                   Loading foods…
                 </td>
               </tr>
             ) : foods.length === 0 ? (
               <tr>
-                <td colSpan={11} className="px-3 py-8 text-center text-muted">
+                <td colSpan={12} className="px-3 py-8 text-center text-muted">
                   Add a food or import a CSV to get started.
                 </td>
               </tr>
@@ -140,10 +141,11 @@ export default function FoodList({
                   </td>
                   <td className="px-3 py-3 font-medium text-brand">{food.name}</td>
                   <td className="px-3 py-3 text-muted">{food.brand || "—"}</td>
-                  <td className="px-3 py-3 text-muted">
-                    {food.serving
-                      ? `${food.serving.name} (${formatNutrient(food.serving.grams_per_unit)}g)`
-                      : "—"}
+                  <td className="px-3 py-3 tabular-nums text-foreground/90">
+                    {formatNutrient(food.grams)}g
+                  </td>
+                  <td className="px-3 py-3 tabular-nums font-medium text-brand">
+                    {formatNutrient(food.calories)}
                   </td>
                   <td className="px-3 py-3 tabular-nums text-foreground/90">
                     {formatNutrient(food.carbs)}
@@ -160,8 +162,10 @@ export default function FoodList({
                   <td className="px-3 py-3 tabular-nums text-foreground/90">
                     {formatNutrient(food.protein)}
                   </td>
-                  <td className="px-3 py-3 tabular-nums text-foreground/90">
-                    {formatNutrient(food.calories)}
+                  <td className="px-3 py-3 text-muted">
+                    {food.serving
+                      ? `${food.serving.name} (${formatNutrient(food.serving.grams_per_unit)}g)`
+                      : "—"}
                   </td>
                   <td className="px-3 py-3">
                     <button

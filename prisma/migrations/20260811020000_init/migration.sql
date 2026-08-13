@@ -1,20 +1,18 @@
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
 
--- CreateEnum
-CREATE TYPE "MealType" AS ENUM ('Breakfast', 'Lunch', 'Dinner', 'Snack');
-
 -- CreateTable
 CREATE TABLE "food" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "brand" TEXT NOT NULL DEFAULT '',
+    "grams" DOUBLE PRECISION NOT NULL,
+    "calories" DOUBLE PRECISION NOT NULL,
     "carbs" DOUBLE PRECISION NOT NULL,
     "fat" DOUBLE PRECISION NOT NULL,
     "fiber" DOUBLE PRECISION NOT NULL,
     "sugar" DOUBLE PRECISION NOT NULL,
     "protein" DOUBLE PRECISION NOT NULL,
-    "calories_100g" DOUBLE PRECISION NOT NULL,
 
     CONSTRAINT "food_pkey" PRIMARY KEY ("id")
 );
@@ -32,8 +30,9 @@ CREATE TABLE "serving" (
 -- CreateTable
 CREATE TABLE "meal" (
     "id" TEXT NOT NULL,
-    "meal_type" "MealType" NOT NULL,
+    "name" TEXT NOT NULL,
     "notes" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "meal_pkey" PRIMARY KEY ("id")
 );

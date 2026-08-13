@@ -9,12 +9,13 @@ export function toClientFood(row: FoodWithServings): Food {
     id: row.id,
     name: row.name,
     brand: row.brand,
+    grams: row.grams,
+    calories: row.calories,
     carbs: row.carbs,
     fat: row.fat,
     fiber: row.fiber,
     sugar: row.sugar,
     protein: row.protein,
-    calories: row.calories_100g,
     serving: primary
       ? { name: primary.name, grams_per_unit: primary.grams_per_unit }
       : null,
@@ -35,12 +36,13 @@ export function foodCreateFromInput(input: FoodInput) {
   return {
     name: input.name.trim(),
     brand: input.brand.trim(),
+    grams: input.grams,
+    calories: input.calories,
     carbs: input.carbs,
     fat: input.fat,
     fiber: input.fiber,
     sugar: input.sugar,
     protein: input.protein,
-    calories_100g: input.calories,
     servings: servingCreateData(input.serving),
   };
 }
@@ -49,12 +51,13 @@ export function foodCreateFromImport(input: FoodImportInput) {
   return {
     name: input.name.trim(),
     brand: input.brand.trim(),
+    grams: input.weight,
+    calories: input.calories,
     carbs: input.carbs,
     fat: input.fat,
     fiber: input.fiber,
     sugar: input.sugar,
     protein: input.protein,
-    calories_100g: input.calories_100g,
     servings: servingCreateData(input.serving),
   };
 }

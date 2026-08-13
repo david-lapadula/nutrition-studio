@@ -123,7 +123,8 @@ export default function LibraryClient() {
           Library
         </h1>
         <p className="animate-rise-delay-1 mt-2 max-w-xl text-base leading-relaxed text-muted">
-          Import, add, browse, and export foods. Nutrition values are per 100g.
+          Import, add, browse, and export foods. Each food stores weight plus
+          calories and macros for that amount.
         </p>
       </section>
 

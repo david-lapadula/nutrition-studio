@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nutrition Studio
 
-## Getting Started
+Personal nutrition builder: maintain a food library, build meals by calorie target, group meals into days, and export or copy CSV summaries.
 
-First, run the development server:
+## Features
+
+- **Library** — add foods manually or import CSV (`weight` + absolute calories/macros; optional serving name for countable foods like eggs)
+- **Meals** — pick library foods, set calories, see scaled weight/macros; save, delete, export CSV, copy CSV
+- **Days** — attach saved meals to a named day; add/remove freely; export/copy day CSV with meal labels, meal totals, and daily totals
+- **Search** — Canadian Nutrient File lookup (reference; separate from your library)
+
+## CSV export format
+
+Columns:
+
+`Food, Amount, Serving, Calories, Carbs, Fats, Fiber, Protein, Sugar`
+
+- **Amount** — grams for that line
+- **Serving** — filled only when the food has a serving (e.g. `1 large`); blank otherwise
+- Food names include brand when present: `Name (Brand)`
+- Meal export ends with a **Total** row (no amount/serving)
+- Day export: blank lines between meals, meal title, foods, **Total**, then **Daily totals**
+
+## Run with Docker (everyday use)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+From this folder:
+
+```bash
+docker compose up -d --build
+```
+
+Open **http://localhost:3001**
+
+| Service | Role |
+|---------|------|
+| `nutrition-studio-app` | Next.js app on port **3001** |
+| `nutrition-studio-db` | Postgres (internal); data persisted in volume `nutrition_studio_pg` |
+
+Stop:
+
+```bash
+docker compose down
+```
+
+Rebuild after code changes:
+
+```bash
+docker compose up -d --build app
+```
+
+## Local development
+
+1. Start only the database:
+
+```bash
+docker compose up -d db
+```
+
+2. Install and migrate:
+
+```bash
+npm install
+npx prisma migrate deploy
+```
+
+3. Copy `.env.example` to `.env` if needed. Default:
+
+```env
+DATABASE_URL=postgresql://nutrition:nutrition@localhost:5432/nutrition_studio
+```
+
+4. Run the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open **http://localhost:3000**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Food CSV import
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Required columns:
 
-## Learn More
+`name, brand, weight, calories, carbs, fat, fiber, sugar, protein`
 
-To learn more about Next.js, take a look at the following resources:
+Optional: `serving_name` (unit weight = `weight`)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Values are for that weight — **not** per 100g. A sample file is `foods-import.csv`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project layout
 
-## Deploy on Vercel
+| Path | Purpose |
+|------|---------|
+| `app/` | Next.js routes and API |
+| `components/` | UI (library, meals, days, search) |
+| `lib/` | CSV helpers, Prisma client, API wrappers |
+| `prisma/` | Schema and migrations |
+| `types/` | Shared TypeScript types |
+| `Dockerfile` / `docker-compose.yml` | Production-style all-in-one run |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Dev server (port 3000) |
+| `npm run build` | Production build |
+| `npm start` | Start production build |
+| `npx prisma migrate deploy` | Apply migrations |
+| `npx prisma studio` | Browse the database |
