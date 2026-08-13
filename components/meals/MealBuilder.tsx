@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, Plus, Trash2 } from "lucide-react";
 import { fetchAllFoods } from "@/lib/api/foods";
 import { createMeal, updateMeal } from "@/lib/api/meals";
-import { downloadCsv, mealToCsv } from "@/lib/csv";
+import { copyCsv, downloadCsv, mealToCsv } from "@/lib/csv";
 import type { Food } from "@/types/food";
 import {
   scaleFoodToCalories,
@@ -171,6 +171,25 @@ export default function MealBuilder({
     );
   }
 
+  async function copyMeal() {
+    if (!meal.name.trim() || meal.items.length === 0) {
+      setError("Name the meal and add foods before copying.");
+      return;
+    }
+    try {
+      await copyCsv(
+        mealToCsv({
+          name: meal.name.trim(),
+          items: meal.items.map(({ key: _key, ...item }) => item),
+        }),
+      );
+      setStatus("Copied meal CSV to clipboard.");
+      setError(null);
+    } catch {
+      setError("Could not copy to clipboard.");
+    }
+  }
+
   return (
     <section className="rounded-3xl bg-surface/85 px-5 py-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -229,8 +248,8 @@ export default function MealBuilder({
                 filteredLibrary.map((food) => (
                   <option key={food.id} value={food.id}>
                     {food.name}
-                    {food.brand ? ` · ${food.brand}` : ""} ({food.calories}{" "}
-                    kcal/100g)
+                    {food.brand ? ` · ${food.brand}` : ""} (
+                    {food.calories} kcal / {food.grams}g)
                   </option>
                 ))
               )}
@@ -275,8 +294,11 @@ export default function MealBuilder({
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-brand">{item.foodName}</p>
                 <p className="text-sm text-muted">
-                  {item.brand || "No brand"} · P {item.protein}g · C{" "}
-                  {item.carbs}g · F {item.fat}g
+                  {item.brand || "No brand"} · {round(item.grams)}g
+                  {item.serving && item.serving.grams_per_unit > 0
+                    ? ` · ${round(item.grams / item.serving.grams_per_unit)} ${item.serving.name}`
+                    : ""}{" "}
+                  · P {item.protein}g · C {item.carbs}g · F {item.fat}g
                 </p>
               </div>
               <label className="flex items-center gap-2 text-sm text-muted">
@@ -311,9 +333,10 @@ export default function MealBuilder({
           <span className="font-medium text-brand">
             {Math.round(totals.calories)} kcal
           </span>
-          {" · "}P {round(totals.protein)}g · C {round(totals.carbs)}g · F{" "}
-          {round(totals.fat)}g · Fi {round(totals.fiber)}g · S{" "}
-          {round(totals.sugar)}g
+          {" · "}
+          {round(totals.grams)}g · P {round(totals.protein)}g · C{" "}
+          {round(totals.carbs)}g · F {round(totals.fat)}g · Fi{" "}
+          {round(totals.fiber)}g · S {round(totals.sugar)}g
         </p>
       ) : null}
 
@@ -333,6 +356,14 @@ export default function MealBuilder({
         >
           <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           Export CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyMeal()}
+          className="inline-flex items-center gap-1.5 rounded-2xl border border-brand/10 bg-background/50 px-3.5 py-2.5 text-sm font-medium text-brand transition-colors hover:bg-mist/60"
+        >
+          <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          Copy CSV
         </button>
       </div>
 

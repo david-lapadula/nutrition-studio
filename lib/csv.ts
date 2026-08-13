@@ -1,210 +1,191 @@
-import type { Food, FoodImportInput, FoodServing } from "@/types/food";
-import type { Day, Meal } from "@/types/meal";
+import type { Food, FoodImportInput } from "@/types/food";
+import type { Meal, MealItem } from "@/types/meal";
+import type { Day } from "@/types/day";
+import { totalsFromItems } from "@/types/meal";
 
-/** Required food nutrient columns. */
-export const FOOD_CSV_REQUIRED_HEADERS = [
+const REQUIRED = [
   "name",
   "brand",
+  "weight",
+  "calories",
   "carbs",
   "fat",
   "fiber",
   "sugar",
   "protein",
-  "calories_100g",
 ] as const;
 
-/** Optional serving columns — both empty ⇒ serving null; both set ⇒ create serving. */
-export const FOOD_CSV_SERVING_HEADERS = [
-  "serving_name",
-  "grams_per_unit",
+const OPTIONAL_SERVING = "serving_name";
+
+/** Nutrition export columns (meal + day). */
+const NUTRITION_CSV_HEADERS = [
+  "Food",
+  "Amount",
+  "Serving",
+  "Calories",
+  "Carbs",
+  "Fats",
+  "Fiber",
+  "Protein",
+  "Sugar",
 ] as const;
 
-export const FOOD_CSV_HEADERS = [
-  ...FOOD_CSV_REQUIRED_HEADERS,
-  ...FOOD_CSV_SERVING_HEADERS,
-] as const;
+type RequiredKey = (typeof REQUIRED)[number];
 
-type RequiredCsvHeader = (typeof FOOD_CSV_REQUIRED_HEADERS)[number];
+export type CsvParseResult =
+  | { ok: true; foods: FoodImportInput[]; warnings: string[] }
+  | { ok: false; error: string };
 
-function escapeCsvCell(value: string | number): string {
-  const text = String(value);
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replaceAll('"', '""')}"`;
+/**
+ * Parse a CSV of foods.
+ * Required: name, brand, weight, calories, carbs, fat, fiber, sugar, protein
+ * Optional: serving_name (creates a countable unit; unit weight = weight)
+ *
+ * `weight`, `calories`, and macros are absolute for that amount — not per 100g.
+ */
+export function parseFoodsCsv(text: string): CsvParseResult {
+  const rows = parseCsv(text);
+  if (rows.length < 2) {
+    return { ok: false, error: "CSV needs a header row and at least one data row." };
   }
-  return text;
-}
 
-function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let inQuotes = false;
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const index = Object.fromEntries(header.map((h, i) => [h, i])) as Record<
+    string,
+    number
+  >;
 
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (inQuotes) {
-      if (char === '"') {
-        if (line[i + 1] === '"') {
-          current += '"';
-          i += 1;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        current += char;
-      }
-    } else if (char === '"') {
-      inQuotes = true;
-    } else if (char === ",") {
-      cells.push(current.trim());
-      current = "";
-    } else {
-      current += char;
+  for (const key of REQUIRED) {
+    if (index[key] === undefined) {
+      return {
+        ok: false,
+        error: `Missing required column "${key}". Expected: ${REQUIRED.join(", ")} (optional: ${OPTIONAL_SERVING}).`,
+      };
     }
   }
-
-  cells.push(current.trim());
-  return cells;
-}
-
-function parseNumber(raw: string, field: string, row: number): number {
-  if (raw === "") {
-    throw new Error(`Row ${row}: missing ${field}`);
-  }
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`Row ${row}: invalid ${field} "${raw}"`);
-  }
-  return value;
-}
-
-function parseOptionalServing(
-  servingName: string,
-  gramsRaw: string,
-  row: number,
-): FoodServing | null {
-  const name = servingName.trim();
-  const gramsText = gramsRaw.trim();
-
-  if (!name && !gramsText) {
-    return null;
-  }
-
-  if (!name || !gramsText) {
-    throw new Error(
-      `Row ${row}: serving_name and grams_per_unit must both be set, or both left empty`,
-    );
-  }
-
-  const grams_per_unit = Number(gramsText);
-  if (!Number.isFinite(grams_per_unit) || grams_per_unit <= 0) {
-    throw new Error(`Row ${row}: invalid grams_per_unit "${gramsRaw}"`);
-  }
-
-  return { name, grams_per_unit };
-}
-
-export function foodsToCsv(foods: Food[]): string {
-  const header = FOOD_CSV_HEADERS.join(",");
-  const rows = foods.map((food) =>
-    [
-      escapeCsvCell(food.name),
-      escapeCsvCell(food.brand),
-      escapeCsvCell(food.carbs),
-      escapeCsvCell(food.fat),
-      escapeCsvCell(food.fiber),
-      escapeCsvCell(food.sugar),
-      escapeCsvCell(food.protein),
-      escapeCsvCell(food.calories),
-      escapeCsvCell(food.serving?.name ?? ""),
-      escapeCsvCell(food.serving?.grams_per_unit ?? ""),
-    ].join(","),
-  );
-  return [header, ...rows].join("\n");
-}
-
-export function parseFoodsCsv(text: string): {
-  foods: FoodImportInput[];
-  errors: string[];
-} {
-  const lines = text
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (lines.length === 0) {
-    return { foods: [], errors: ["CSV is empty."] };
-  }
-
-  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
-
-  const missingRequired = FOOD_CSV_REQUIRED_HEADERS.filter(
-    (h) => !headers.includes(h),
-  );
-
-  if (missingRequired.length > 0) {
-    return {
-      foods: [],
-      errors: [`Missing required columns: ${missingRequired.join(", ")}`],
-    };
-  }
-
-  const indexByHeader = Object.fromEntries(
-    FOOD_CSV_REQUIRED_HEADERS.map((h) => [h, headers.indexOf(h)]),
-  ) as Record<RequiredCsvHeader, number>;
-
-  const servingNameIndex = headers.indexOf("serving_name");
-  const gramsPerUnitIndex = headers.indexOf("grams_per_unit");
 
   const foods: FoodImportInput[] = [];
-  const errors: string[] = [];
+  const warnings: string[] = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    const rowNumber = i + 1;
-    const cells = splitCsvLine(lines[i]);
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (row.every((cell) => cell.trim() === "")) continue;
 
-    try {
-      const name = cells[indexByHeader.name] ?? "";
-      const brand = cells[indexByHeader.brand] ?? "";
-      if (!name) {
-        throw new Error(`Row ${rowNumber}: missing name`);
-      }
-
-      const serving = parseOptionalServing(
-        servingNameIndex >= 0 ? (cells[servingNameIndex] ?? "") : "",
-        gramsPerUnitIndex >= 0 ? (cells[gramsPerUnitIndex] ?? "") : "",
-        rowNumber,
-      );
-
-      foods.push({
-        name,
-        brand,
-        carbs: parseNumber(cells[indexByHeader.carbs] ?? "", "carbs", rowNumber),
-        fat: parseNumber(cells[indexByHeader.fat] ?? "", "fat", rowNumber),
-        fiber: parseNumber(cells[indexByHeader.fiber] ?? "", "fiber", rowNumber),
-        sugar: parseNumber(cells[indexByHeader.sugar] ?? "", "sugar", rowNumber),
-        protein: parseNumber(
-          cells[indexByHeader.protein] ?? "",
-          "protein",
-          rowNumber,
-        ),
-        calories_100g: parseNumber(
-          cells[indexByHeader.calories_100g] ?? "",
-          "calories_100g",
-          rowNumber,
-        ),
-        serving,
-      });
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : `Row ${rowNumber}: invalid`);
+    const line = r + 1;
+    const name = cell(row, index.name).trim();
+    if (!name) {
+      warnings.push(`Row ${line}: skipped (empty name).`);
+      continue;
     }
+
+    const nums: Partial<Record<RequiredKey, number>> = {};
+    let bad = false;
+    for (const key of REQUIRED) {
+      if (key === "name" || key === "brand") continue;
+      const raw = cell(row, index[key]).trim();
+      const n = Number(raw);
+      if (raw === "" || Number.isNaN(n) || n < 0) {
+        warnings.push(`Row ${line}: skipped (invalid ${key}).`);
+        bad = true;
+        break;
+      }
+      nums[key] = n;
+    }
+    if (bad) continue;
+
+    const weight = nums.weight!;
+    if (weight <= 0) {
+      warnings.push(`Row ${line}: skipped (weight must be > 0).`);
+      continue;
+    }
+
+    const servingName = cell(row, index[OPTIONAL_SERVING]).trim();
+    let serving: FoodImportInput["serving"] = null;
+    if (servingName) {
+      serving = { name: servingName, grams_per_unit: weight };
+    }
+
+    foods.push({
+      name,
+      brand: cell(row, index.brand).trim(),
+      weight,
+      calories: nums.calories!,
+      carbs: nums.carbs!,
+      fat: nums.fat!,
+      fiber: nums.fiber!,
+      sugar: nums.sugar!,
+      protein: nums.protein!,
+      serving,
+    });
   }
 
-  return { foods, errors };
+  if (foods.length === 0) {
+    return { ok: false, error: "No valid food rows found in CSV." };
+  }
+
+  return { ok: true, foods, warnings };
 }
 
-export function downloadCsv(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+/** Serialize library foods to CSV (same columns as import). */
+export function foodsToCsv(foods: Food[]): string {
+  const header = [...REQUIRED, OPTIONAL_SERVING].join(",");
+  const lines = foods.map((f) =>
+    [
+      escape(f.name),
+      escape(f.brand),
+      f.grams,
+      f.calories,
+      f.carbs,
+      f.fat,
+      f.fiber,
+      f.sugar,
+      f.protein,
+      escape(f.serving?.name ?? ""),
+    ].join(","),
+  );
+  return [header, ...lines].join("\n") + "\n";
+}
+
+/**
+ * Meal export: header, food rows, then Total (macros only — no amount/weight).
+ */
+export function mealToCsv(meal: Pick<Meal, "name" | "items">): string {
+  const lines = [
+    NUTRITION_CSV_HEADERS.join(","),
+    ...meal.items.map(foodRow),
+    totalRow("Total", meal.items),
+  ];
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Day export: header once, then each meal labeled with blank line(s) between
+ * blocks, meal Total rows, and a final Daily totals row (no weight sums).
+ */
+export function dayToCsv(day: Pick<Day, "name" | "meals">): string {
+  const lines: string[] = [NUTRITION_CSV_HEADERS.join(",")];
+
+  day.meals.forEach((entry, index) => {
+    // Blank line(s) after header / previous Total before this meal title
+    lines.push("");
+    if (index > 0) lines.push("");
+    lines.push(escape(entry.meal.name));
+    for (const item of entry.meal.items) {
+      lines.push(foodRow(item));
+    }
+    lines.push(totalRow("Total", entry.meal.items));
+  });
+
+  const allItems = day.meals.flatMap((entry) => entry.meal.items);
+  lines.push("");
+  lines.push("");
+  lines.push(totalRow("Daily totals", allItems));
+
+  return lines.join("\n") + "\n";
+}
+
+export function downloadCsv(filename: string, contents: string) {
+  const blob = new Blob([contents], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -213,66 +194,131 @@ export function downloadCsv(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-const MEAL_CSV_HEADERS = [
-  "meal_name",
-  "food_name",
-  "brand",
-  "target_calories",
-  "carbs",
-  "fat",
-  "fiber",
-  "sugar",
-  "protein",
-] as const;
-
-const DAY_CSV_HEADERS = [
-  "day_name",
-  "meal_name",
-  "food_name",
-  "brand",
-  "target_calories",
-  "carbs",
-  "fat",
-  "fiber",
-  "sugar",
-  "protein",
-] as const;
-
-export function mealToCsv(meal: Pick<Meal, "name" | "items">): string {
-  const header = MEAL_CSV_HEADERS.join(",");
-  const rows = meal.items.map((item) =>
-    [
-      escapeCsvCell(meal.name),
-      escapeCsvCell(item.foodName),
-      escapeCsvCell(item.brand),
-      escapeCsvCell(item.targetCalories),
-      escapeCsvCell(item.carbs),
-      escapeCsvCell(item.fat),
-      escapeCsvCell(item.fiber),
-      escapeCsvCell(item.sugar),
-      escapeCsvCell(item.protein),
-    ].join(","),
-  );
-  return [header, ...rows].join("\n");
+export async function copyCsv(contents: string): Promise<void> {
+  await navigator.clipboard.writeText(contents);
 }
 
-export function dayToCsv(day: Pick<Day, "name" | "meals">): string {
-  const header = DAY_CSV_HEADERS.join(",");
-  const rows = day.meals.flatMap((meal) =>
-    meal.items.map((item) =>
-      [
-        escapeCsvCell(day.name),
-        escapeCsvCell(meal.mealName),
-        escapeCsvCell(item.foodName),
-        escapeCsvCell(item.brand),
-        escapeCsvCell(item.targetCalories),
-        escapeCsvCell(item.carbs),
-        escapeCsvCell(item.fat),
-        escapeCsvCell(item.fiber),
-        escapeCsvCell(item.sugar),
-        escapeCsvCell(item.protein),
-      ].join(","),
-    ),
-  );
-  return [header, ...rows].join("\n");
+function foodLabel(item: Pick<MealItem, "foodName" | "brand">): string {
+  const brand = item.brand.trim();
+  return brand ? `${item.foodName} (${brand})` : item.foodName;
+}
+
+function foodRow(item: MealItem): string {
+  return [
+    escape(foodLabel(item)),
+    formatNum(item.grams),
+    escape(servingLabel(item)),
+    formatNum(item.targetCalories),
+    formatNum(item.carbs),
+    formatNum(item.fat),
+    formatNum(item.fiber),
+    formatNum(item.protein),
+    formatNum(item.sugar),
+  ].join(",");
+}
+
+/** Total / Daily totals — Amount and Serving left blank (no weight sum). */
+function totalRow(label: string, items: MealItem[]): string {
+  const totals = totalsFromItems(items);
+  return [
+    escape(label),
+    "",
+    "",
+    formatNum(totals.calories),
+    formatNum(totals.carbs),
+    formatNum(totals.fat),
+    formatNum(totals.fiber),
+    formatNum(totals.protein),
+    formatNum(totals.sugar),
+  ].join(",");
+}
+
+/** e.g. "1 large" or "2.5 large"; empty when food has no serving. */
+function servingLabel(item: MealItem): string {
+  if (!item.serving || item.serving.grams_per_unit <= 0) return "";
+  const count = item.grams / item.serving.grams_per_unit;
+  return `${formatNum(count)} ${item.serving.name}`;
+}
+
+function formatNum(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
+}
+
+function cell(row: string[], i: number | undefined): string {
+  if (i === undefined) return "";
+  return row[i] ?? "";
+}
+
+function escape(value: string | number): string {
+  const text = String(value);
+  if (/[",\n\r]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+/** Minimal RFC4180-ish CSV parser (handles quotes and commas). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let i = 0;
+  let inQuotes = false;
+
+  const pushField = () => {
+    row.push(field);
+    field = "";
+  };
+  const pushRow = () => {
+    pushField();
+    rows.push(row);
+    row = [];
+  };
+
+  while (i < text.length) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = false;
+        i++;
+        continue;
+      }
+      field += c;
+      i++;
+      continue;
+    }
+
+    if (c === '"') {
+      inQuotes = true;
+      i++;
+      continue;
+    }
+    if (c === ",") {
+      pushField();
+      i++;
+      continue;
+    }
+    if (c === "\n") {
+      pushRow();
+      i++;
+      continue;
+    }
+    if (c === "\r") {
+      if (text[i + 1] === "\n") i++;
+      pushRow();
+      i++;
+      continue;
+    }
+    field += c;
+    i++;
+  }
+
+  if (field.length > 0 || row.length > 0) pushRow();
+  return rows;
 }

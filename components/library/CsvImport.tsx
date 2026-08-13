@@ -22,22 +22,24 @@ export default function CsvImport({ onImported }: CsvImportProps) {
 
     try {
       const text = await file.text();
-      const { foods, errors } = parseFoodsCsv(text);
+      const parsed = parseFoodsCsv(text);
 
-      if (foods.length === 0) {
-        setError(errors[0] ?? "No valid food rows found in CSV.");
+      if (!parsed.ok) {
+        setError(parsed.error);
         return;
       }
 
-      const result = await importFoods(foods);
+      const result = await importFoods(parsed.foods);
       const warning =
-        errors.length > 0
-          ? ` ${errors.length} row${errors.length === 1 ? "" : "s"} skipped.`
+        parsed.warnings.length > 0
+          ? ` ${parsed.warnings.length} row${parsed.warnings.length === 1 ? "" : "s"} skipped.`
           : "";
-      setStatus(`Imported ${result.imported} food${result.imported === 1 ? "" : "s"}.${warning}`);
+      setStatus(
+        `Imported ${result.imported} food${result.imported === 1 ? "" : "s"}.${warning}`,
+      );
       onImported();
     } catch {
-      setError("Could not read that CSV file.");
+      setError("Could not import that CSV file.");
     } finally {
       setBusy(false);
       if (inputRef.current) {
@@ -54,9 +56,9 @@ export default function CsvImport({ onImported }: CsvImportProps) {
             Import CSV
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Required: name, brand, carbs, fat, fiber, sugar, protein,
-            calories_100g. Optional: serving_name, grams_per_unit (both or
-            neither — leave empty for weighed-only foods).
+            Required: name, brand, weight, calories, carbs, fat, fiber, sugar,
+            protein. Optional: serving_name (unit weight = weight). Values are
+            for that weight, not per 100g.
           </p>
         </div>
       </div>

@@ -7,29 +7,32 @@ export type Food = {
   id: string;
   name: string;
   brand: string;
+  /** Reference weight (g) the calories/macros apply to */
+  grams: number;
+  /** Absolute calories for `grams` */
+  calories: number;
   carbs: number;
   fat: number;
   fiber: number;
   sugar: number;
   protein: number;
-  /** Calories per 100g */
-  calories: number;
-  /** Present when the food has a countable unit (e.g. large egg). */
+  /** Present when the reference weight is a countable unit (e.g. large egg). */
   serving: FoodServing | null;
 };
 
 export type FoodInput = Omit<Food, "id">;
 
-/** Shape produced by CSV import (matches DB field naming). */
+/** Shape produced by CSV import. */
 export type FoodImportInput = {
   name: string;
   brand: string;
+  weight: number;
+  calories: number;
   carbs: number;
   fat: number;
   fiber: number;
   sugar: number;
   protein: number;
-  calories_100g: number;
   serving: FoodServing | null;
 };
 
